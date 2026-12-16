@@ -239,6 +239,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 
 <script>
 /* ================= Configuração ================= */
+const VERSAO_BASE = 2; // sobe quando o site passa a ler colunas novas da base
 const STATUS_ABERTOS = ['AGENDADA','PENDENTE','EXECUCAO','EM ROTA'];
 const MARCA_CABISTA = 'PENDENTE - REDE EXTERNA'; // NOTDONEREASON que marca o Projeto Cabista
 const FAIXAS = [ // [rótulo, min dias, max dias]
@@ -295,7 +296,7 @@ function lerTexto(txt, nome){
   REF = refMax || new Date();
   derivar(rows);
   BASE = rows; NOME_ARQ = nome||'';
-  try{localStorage.setItem('sdb_base',JSON.stringify({ref:REF.getTime(),nome:NOME_ARQ,total,rows}))}catch(e){}
+  try{localStorage.setItem('sdb_base',JSON.stringify({v:VERSAO_BASE,ref:REF.getTime(),nome:NOME_ARQ,total,rows}))}catch(e){}
   montar(total);
   aviso('Base carregada com sucesso');
 }
@@ -566,7 +567,8 @@ document.addEventListener('mousemove',e=>{
 });
 
 // reabre a última base carregada neste navegador
-try{const s=JSON.parse(localStorage.getItem('sdb_base')||'null');if(s&&s.rows){BASE=s.rows;REF=new Date(s.ref);derivar(BASE);NOME_ARQ=s.nome;montar(s.total)}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('sdb_base')||'null');if(s&&s.rows&&s.v!==VERSAO_BASE){localStorage.removeItem('sdb_base');aviso('O site foi atualizado: carregue a base novamente')}
+  else if(s&&s.rows){BASE=s.rows;REF=new Date(s.ref);derivar(BASE);NOME_ARQ=s.nome;montar(s.total)}}catch(e){}
 </script>
 </body>
 </html>
