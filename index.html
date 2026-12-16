@@ -288,20 +288,24 @@ function lerTexto(txt, nome){
     rows.push(r);
   }
   REF = refMax || new Date();
-  for(const r of rows){
-    const d=data(r.abertura); r.idade = d ? Math.max(0,(REF-d)/864e5) : NaN;
-    r.faixa = isFinite(r.idade) ? faixaDe(r.idade) : -1;
-    r.status = r.status || '(sem status)';
-    r.motivo = (r.motivo || '(sem motivo)').toUpperCase(); r.motStatus = r.motStatus.toUpperCase(); r.naoExec = r.naoExec.toUpperCase();
-    r.at = r.at || '(sem AT)'; r.cidade = r.cidade || '(sem cidade)'; r.cluster = r.cluster || '(sem cluster)';
-    r.cabista = r.naoExec.toUpperCase().replace(/\s+/g,' ') === MARCA_CABISTA;
-    r.emMassiva = !!r.massiva;
-    r.prim = chavePrimaria(r);
-  }
+  derivar(rows);
   BASE = rows; NOME_ARQ = nome||'';
   try{localStorage.setItem('sdb_base',JSON.stringify({ref:REF.getTime(),nome:NOME_ARQ,total,rows}))}catch(e){}
   montar(total);
   aviso('Base carregada com sucesso');
+}
+// campos calculados: refeitos sempre que a base é lida ou reaberta, para seguir as regras atuais
+function derivar(rows){
+  for(const r of rows){
+    const d=data(r.abertura); r.idade = d ? Math.max(0,(REF-d)/864e5) : NaN;
+    r.faixa = isFinite(r.idade) ? faixaDe(r.idade) : -1;
+    r.status = r.status || '(sem status)';
+    r.motivo = (r.motivo || '(sem motivo)').toUpperCase(); r.motStatus = (r.motStatus||'').toUpperCase(); r.naoExec = (r.naoExec||'').toUpperCase();
+    r.at = r.at || '(sem AT)'; r.cidade = r.cidade || '(sem cidade)'; r.cluster = r.cluster || '(sem cluster)';
+    r.cabista = r.naoExec.replace(/\s+/g,' ') === MARCA_CABISTA;
+    r.emMassiva = !!r.massiva;
+    r.prim = chavePrimaria(r);
+  }
 }
 function carregarArquivo(file){
   const fr=new FileReader();
@@ -538,7 +542,7 @@ document.addEventListener('mousemove',e=>{
 });
 
 // reabre a última base carregada neste navegador
-try{const s=JSON.parse(localStorage.getItem('sdb_base')||'null');if(s&&s.rows){BASE=s.rows;REF=new Date(s.ref);NOME_ARQ=s.nome;montar(s.total)}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('sdb_base')||'null');if(s&&s.rows){BASE=s.rows;REF=new Date(s.ref);derivar(BASE);NOME_ARQ=s.nome;montar(s.total)}}catch(e){}
 </script>
 </body>
 </html>
