@@ -90,6 +90,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .hs .r.f:hover .b{background:var(--roxo)}
 .hs.tem-sel .r.f .b{background:#B48ACB}
 /* colunas (aging) */
+.lnk{border:0;background:none;color:var(--roxo);padding:0;font-size:12px}.lnk:hover{text-decoration:underline}
 .colunas{display:flex;align-items:flex-end;gap:6px;height:190px;padding-top:18px;border-bottom:1px solid var(--borda)}
 .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:pointer;min-width:0}
 .col .v{font-size:11px;color:var(--txt2);margin-bottom:3px;font-variant-numeric:tabular-nums}
@@ -192,6 +193,10 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
             <h3>Cluster ▸ Cidade ▸ AT <small>clique no ▸ para abrir</small></h3>
             <div class="rolagem" style="max-height:360px"><table class="tab" id="matriz"></table></div>
           </div>
+          <div class="vis c12" id="boxAgingDet" hidden>
+            <h3><span id="titAgingDet"></span> <small><button class="lnk" id="expAgingDet">Exportar CSV</button></small></h3>
+            <div class="rolagem" style="max-height:420px"><table class="tab" id="tabAgingDet"></table></div>
+          </div>
         </div>
       </section>
 
@@ -246,7 +251,7 @@ const COLS = {ss:'COD_SS',status:'STATUS',motStatus:'STATUS_REASON',dtStatus:'DA
   produto:'SPECIFICATION_PRODUCT',motivo:'DETAIL',abertura:'DATA_ABERTURA',vencimento:'DATA_VENCIMENTO',cidade:'CITY',cluster:'CLUSTER_',
   naoExec:'NOTDONEREASON',segmento:'CUSTOMER_SEGMENT',agendada:'DATA_AGENDADA',tec:'SERVICE_TECHNOLOGY',at:'TELEPHONIC_AREA',
   olt:'OLT',porta:'OLT_PORTA',slot:'OLT_SLOT',splitter:'SPLITTER_FIBRA_L2',massiva:'ID_MASSIVA',stMassiva:'STATUS_MASSIVA',
-  carga:'DATA_CARGA',repetido:'TOTAL_REPETIDO_30D_PL',anatel:'FLAG_ANATEL'};
+  carga:'DATA_CARGA',designador:'DESIGNATOR',repetido:'TOTAL_REPETIDO_30D_PL',anatel:'FLAG_ANATEL'};
 
 /* ================= Estado ================= */
 let BASE = [];        // linhas GPON
@@ -305,6 +310,7 @@ function derivar(rows){
     r.cabista = r.naoExec.replace(/\s+/g,' ') === MARCA_CABISTA;
     r.emMassiva = !!r.massiva;
     r.prim = chavePrimaria(r);
+    r.pon = (r.olt && r.slot && r.porta) ? `${r.olt} / ${r.slot} / ${r.porta}` : '';
   }
 }
 function carregarArquivo(file){
@@ -419,14 +425,14 @@ function render(manterPop){
   const va=$('#visAging'); va.classList.toggle('tem-sel',F.faixa.size>0);
   va.innerHTML=FAIXAS.map((f,i)=>`<div class="col ${f[1]>=LIMITE_CRITICO?'critico':''} ${F.faixa.has(String(i))?'sel':''}" data-i="${i}" data-tip="${f[0]} dias|${fmt(cont[i])} reparos (${Ra.length?fmt1(cont[i]/Ra.length*100):0}%)"><span class="v">${fmt(cont[i])}</span><span class="b" style="height:${cont[i]/mx*85}%"></span></div>`).join('');
   $('#eixoAging').innerHTML=FAIXAS.map(f=>`<span>${f[0]}</span>`).join('');
-  va.querySelectorAll('.col').forEach(c=>c.onclick=()=>alterna('faixa',c.dataset.i));
+  va.querySelectorAll('.col').forEach(c=>c.onclick=()=>{alterna('faixa',c.dataset.i);if(F.faixa.size)$('#boxAgingDet').scrollIntoView({behavior:'smooth',block:'start'})});
 
   // Status (ignora filtro de status para mostrar todos)
   visStatus();
   // Motivo
   barrasH($('#visMotivo'),contar(filtrados('motivo'),'motivo'),{campo:'motivo',max:12});
 
-  matriz(R); primarias(); reparos();
+  matriz(R); agingDet(R); primarias(); reparos();
   if(!manterPop) document.querySelectorAll('.pop.aberto').forEach(p=>p.classList.remove('aberto'));
 }
 
@@ -467,6 +473,23 @@ function matriz(R){
   h+=`</tbody><tfoot><tr><td>Total</td><td class="num">${fmt(tot.q)}</td><td class="num">${fmt1(tot.m)}</td><td class="num">${tot.q?fmt1(tot.c/tot.q*100)+'%':'–'}</td></tr></tfoot>`;
   t.innerHTML=h;
   t.querySelectorAll('.exp[data-c]').forEach(e=>e.onclick=()=>{const c=e.dataset.c;abertosMatriz.has(c)?abertosMatriz.delete(c):abertosMatriz.add(c);matriz(filtrados())});
+}
+
+/* Detalhe do aging selecionado */
+const COLS_AD=[['pon','PON'],['designador','Designador'],['cluster','Cluster'],['cidade','Cidade'],['at','AT'],['idade','Idade (dias)',1]];
+let ordemAD={c:'idade',d:-1}, linhasAD=[];
+function agingDet(R){
+  const box=$('#boxAgingDet'); if(!F.faixa.size){box.hidden=true;return} box.hidden=false;
+  const c=ordemAD.c; linhasAD=R.slice().sort((a,b)=>(c==='idade'?(a.idade||0)-(b.idade||0):String(a[c]).localeCompare(String(b[c])))*ordemAD.d);
+  $('#titAgingDet').textContent=`Reparos no aging ${[...F.faixa].sort((a,b)=>a-b).map(i=>FAIXAS[i][0]).join(', ')} dias · ${fmt(linhasAD.length)}`;
+  $('#tabAgingDet').innerHTML=`<thead><tr>${COLS_AD.map(([k,n,num])=>`<th class="${num?'num':''}" data-c="${k}">${n}${ordemAD.c===k?(ordemAD.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>${
+    linhasAD.map(r=>`<tr>${COLS_AD.map(([k,,num])=>k==='idade'?`<td class="num ${r.idade>LIMITE_CRITICO?'alerta':''}">${fmt1(r.idade)}</td>`:`<td>${esc(r[k]||'–')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  $('#tabAgingDet').querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.c;ordemAD={c:k,d:ordemAD.c===k?-ordemAD.d:-1};agingDet(filtrados())});
+}
+function baixarCSV(cols,rows,nome){
+  const sep=';';
+  const out=[cols.map(c=>c[1]).join(sep),...rows.map(r=>cols.map(([k])=>{let v=k==='idade'?fmt1(r.idade):String(r[k]??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(sep))].join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+out],{type:'text/csv;charset=utf-8'})); a.download=nome; a.click();
 }
 
 /* Primárias concentradas sem massiva */
@@ -529,6 +552,7 @@ document.addEventListener('drop',e=>{e.preventDefault();$('#drop').classList.rem
 $('#minPrim').oninput=primarias;
 $('#buscaRep').oninput=reparos;
 $('#btnExport').onclick=exportar;
+$('#expAgingDet').onclick=()=>baixarCSV(COLS_AD,linhasAD,'saude_do_backlog_aging.csv');
 $('#abas').querySelectorAll('button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#abas button,.pagina').forEach(x=>x.classList.toggle('ativa',x.dataset.pag===b.dataset.pag));
 });
