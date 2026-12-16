@@ -11,6 +11,7 @@
   --barra:#660099; --barra-off:#D9CCE3;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%}
 body{font-family:"Segoe UI",-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:13px;color:var(--txt);background:var(--fundo);display:flex;flex-direction:column}
 button{font-family:inherit;font-size:inherit;cursor:pointer}
@@ -89,6 +90,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .hs .r.f .v{font-size:11px}
 .hs .r.f:hover .b{background:var(--roxo)}
 .hs.tem-sel .r.f .b{background:#B48ACB}
+.hs .r.f{cursor:pointer}.hs .r.f.sel .b{background:var(--mag)}.hs .r.f.sel .l{color:var(--txt);font-weight:600}
 /* colunas (aging) */
 .lnk{border:0;background:none;color:var(--roxo);padding:0;font-size:12px}.lnk:hover{text-decoration:underline}
 .colunas{display:flex;align-items:flex-end;gap:6px;height:190px;padding-top:18px;border-bottom:1px solid var(--borda)}
@@ -258,7 +260,8 @@ const COLS = {ss:'COD_SS',status:'STATUS',motStatus:'STATUS_REASON',dtStatus:'DA
 let BASE = [];        // linhas GPON
 let REF = null;       // data/hora da carga
 let NOME_ARQ = '';
-const F = {cluster:new Set(),cidade:new Set(),at:new Set(),status:new Set(STATUS_ABERTOS),motivo:new Set(),faixa:new Set(),cabista:false};
+const F = {cluster:new Set(),cidade:new Set(),at:new Set(),status:new Set(STATUS_ABERTOS),motivo:new Set(),faixa:new Set(),motStatus:new Set(),cabista:false};
+let statusIsolado=false; // true quando o status foi escolhido clicando no visual
 const ROT = {cluster:'Cluster',cidade:'Cidade',at:'AT',status:'Status',motivo:'Motivo de abertura',faixa:'Aging'};
 const abertosMatriz = new Set();
 let ordemRep = {c:'idade',d:-1}, ordemPrim = {c:'qtd',d:-1};
@@ -326,6 +329,7 @@ function passa(r, ignora){
     if(k!==ignora && F[k].size && !F[k].has(r[k])) return false;
   }
   if(ignora!=='faixa' && F.faixa.size && !F.faixa.has(String(r.faixa))) return false;
+  if(ignora!=='status' && F.motStatus.size && !F.motStatus.has(r.motStatus||'(SEM MOTIVO)')) return false;
   if(F.cabista && !r.cabista) return false;
   return true;
 }
@@ -348,7 +352,7 @@ function montarSlicers(){
   s.appendChild(t);
   t.querySelector('input').onchange=e=>{F.cabista=e.target.checked;render()};
   const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
-  l.onclick=()=>{for(const k in ROT)F[k].clear();STATUS_ABERTOS.forEach(x=>F.status.add(x));F.cabista=false;$('#chkCab').checked=false;render()};
+  l.onclick=()=>{for(const k in ROT)F[k].clear();STATUS_ABERTOS.forEach(x=>F.status.add(x));F.motStatus.clear();statusIsolado=false;F.cabista=false;$('#chkCab').checked=false;render()};
   s.appendChild(l);
 }
 function abrirPop(d,k){
@@ -366,7 +370,7 @@ function desenharPop(p,k,busca){
     ${lista.map(([v,n])=>`<label class="op"><input type="checkbox" value="${esc(v)}" ${F[k].has(v)?'checked':''}><span>${esc(v)}</span><span class="n">${fmt(n)}</span></label>`).join('')}`;
   p.onclick=e=>e.stopPropagation();
   const b=p.querySelector('.busca'); if(b){b.oninput=()=>{desenharPop(p,k,b.value);const nb=p.querySelector('.busca');nb.focus();nb.setSelectionRange(nb.value.length,nb.value.length)}}
-  p.querySelectorAll('.op input').forEach(i=>i.onchange=()=>{i.checked?F[k].add(i.value):F[k].delete(i.value);render(true)});
+  p.querySelectorAll('.op input').forEach(i=>i.onchange=()=>{i.checked?F[k].add(i.value):F[k].delete(i.value);if(k==='status'){statusIsolado=false;F.motStatus.clear()}render(true)});
   p.querySelector('[data-a=todos]').onclick=()=>{lista.forEach(o=>F[k].add(o[0]));render(true);desenharPop(p,k,busca)};
   p.querySelector('[data-a=nenhum]').onclick=()=>{F[k].clear();render(true);desenharPop(p,k,busca)};
 }
@@ -380,6 +384,7 @@ function atualizarSlicers(){
   // chips dos filtros vindos dos visuais
   const c=$('#chips'); c.innerHTML='';
   if(F.faixa.size) c.innerHTML+=`<span class="chip">Aging: ${[...F.faixa].map(i=>FAIXAS[i][0]+' d').join(', ')} <button data-k="faixa" title="Remover">×</button></span>`;
+  if(F.motStatus.size) c.innerHTML+=`<span class="chip">Motivo do status: ${esc([...F.motStatus].join(', '))} <button data-k="motStatus" title="Remover">×</button></span>`;
   c.querySelectorAll('button').forEach(b=>b.onclick=()=>{F[b.dataset.k].clear();render()});
 }
 
@@ -426,7 +431,7 @@ function render(manterPop){
   const va=$('#visAging'); va.classList.toggle('tem-sel',F.faixa.size>0);
   va.innerHTML=FAIXAS.map((f,i)=>`<div class="col ${f[1]>=LIMITE_CRITICO?'critico':''} ${F.faixa.has(String(i))?'sel':''}" data-i="${i}" data-tip="${f[0]} dias|${fmt(cont[i])} reparos (${Ra.length?fmt1(cont[i]/Ra.length*100):0}%)"><span class="v">${fmt(cont[i])}</span><span class="b" style="height:${cont[i]/mx*85}%"></span></div>`).join('');
   $('#eixoAging').innerHTML=FAIXAS.map(f=>`<span>${f[0]}</span>`).join('');
-  va.querySelectorAll('.col').forEach(c=>c.onclick=()=>{alterna('faixa',c.dataset.i);if(F.faixa.size)$('#boxAgingDet').scrollIntoView({behavior:'smooth',block:'start'})});
+  va.querySelectorAll('.col').forEach(c=>c.onclick=()=>{alterna('faixa',c.dataset.i);irDetalhe()});
 
   // Status (ignora filtro de status para mostrar todos)
   visStatus();
@@ -447,12 +452,15 @@ function visStatus(){
     const filhos=contar(Rs.filter(r=>r.status===v),'motStatus').map(([k,q])=>[k||'(sem motivo)',q]);
     const temMot=filhos.some(f=>f[0]!=='(sem motivo)'); const ab=abertosStatus.has(v);
     h+=`<div class="r ${F.status.has(v)&&F.status.size===1?'sel':''} ${fech.includes(v)?'fechado':''}" data-v="${esc(v)}" data-tip="${esc(v)}|${fmt(n)} reparos"><span class="l"><span class="xp ${temMot?'':'semx'}" data-x="${esc(v)}">${temMot?(ab?'▾':'▸'):''}</span>${esc(v)}</span><span class="t"><span class="b" style="width:${n/m*100}%;display:block"></span></span><span class="v">${fmt(n)}</span></div>`;
-    if(ab&&temMot) for(const [k,q] of filhos) h+=`<div class="r f" data-tip="${esc(v)} ▸ ${esc(k)}|${fmt(q)} reparos (${fmt1(q/n*100)}% do status)"><span class="l" title="${esc(k)}">${esc(k)}</span><span class="t"><span class="b" style="width:${q/m*100}%;display:block"></span></span><span class="v">${fmt(q)}</span></div>`;
+    if(ab&&temMot) for(const [k,q] of filhos) h+=`<div class="r f ${F.motStatus.has(k)?'sel':''}" data-st="${esc(v)}" data-m="${esc(k)}" data-tip="${esc(v)} ▸ ${esc(k)}|${fmt(q)} reparos (${fmt1(q/n*100)}% do status)"><span class="l" title="${esc(k)}">${esc(k)}</span><span class="t"><span class="b" style="width:${q/m*100}%;display:block"></span></span><span class="v">${fmt(q)}</span></div>`;
   }
   el.innerHTML=h||'<span class="nota">Sem dados para os filtros atuais</span>';
   el.querySelectorAll('.xp[data-x]').forEach(x=>x.onclick=e=>{e.stopPropagation();if(!x.textContent)return;const v=x.dataset.x;abertosStatus.has(v)?abertosStatus.delete(v):abertosStatus.add(v);visStatus()});
-  el.querySelectorAll('.r:not(.f)').forEach(r=>r.onclick=()=>{const v=r.dataset.v;
-    if(F.status.size===1&&F.status.has(v)){F.status.clear();STATUS_ABERTOS.forEach(x=>F.status.add(x))}else{F.status.clear();F.status.add(v)} render()});
+  el.querySelectorAll('.r:not(.f)').forEach(r=>r.onclick=()=>{const v=r.dataset.v; F.motStatus.clear();
+    if(F.status.size===1&&F.status.has(v)){F.status.clear();STATUS_ABERTOS.forEach(x=>F.status.add(x));statusIsolado=false}else{F.status.clear();F.status.add(v);statusIsolado=true} render(); irDetalhe()});
+  el.querySelectorAll('.r.f').forEach(r=>r.onclick=()=>{const v=r.dataset.st,m=r.dataset.m;
+    if(F.motStatus.size===1&&F.motStatus.has(m)&&F.status.size===1&&F.status.has(v)){F.motStatus.clear()}else{F.motStatus.clear();F.motStatus.add(m);F.status.clear();F.status.add(v);statusIsolado=true}
+    render(); irDetalhe()});
 }
 
 /* Matriz Cluster > Cidade > AT */
@@ -480,13 +488,18 @@ function matriz(R){
 const COLS_AD=[['ss','PON'],['designador','Designador'],['cluster','Cluster'],['cidade','Cidade'],['at','AT'],['idade','Idade (dias)',1]];
 let ordemAD={c:'idade',d:-1}, linhasAD=[];
 function agingDet(R){
-  const box=$('#boxAgingDet'); if(!F.faixa.size){box.hidden=true;return} box.hidden=false;
+  if(statusIsolado && !(F.status.size===1)) statusIsolado=false;
+  const box=$('#boxAgingDet'); if(!F.faixa.size && !statusIsolado && !F.motStatus.size){box.hidden=true;return} box.hidden=false;
   const c=ordemAD.c; linhasAD=R.slice().sort((a,b)=>(c==='idade'?(a.idade||0)-(b.idade||0):String(a[c]).localeCompare(String(b[c])))*ordemAD.d);
-  $('#titAgingDet').textContent=`Reparos no aging ${[...F.faixa].sort((a,b)=>a-b).map(i=>FAIXAS[i][0]).join(', ')} dias · ${fmt(linhasAD.length)}`;
+  const partes=[];
+  if(statusIsolado||F.motStatus.size) partes.push([...F.status].join(', ')+(F.motStatus.size?' ▸ '+[...F.motStatus].join(', '):''));
+  if(F.faixa.size) partes.push('aging '+[...F.faixa].sort((a,b)=>a-b).map(i=>FAIXAS[i][0]).join(', ')+' dias');
+  $('#titAgingDet').textContent=`Reparos · ${partes.join(' · ')} · ${fmt(linhasAD.length)}`;
   $('#tabAgingDet').innerHTML=`<thead><tr>${COLS_AD.map(([k,n,num])=>`<th class="${num?'num':''}" data-c="${k}">${n}${ordemAD.c===k?(ordemAD.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>${
     linhasAD.map(r=>`<tr>${COLS_AD.map(([k,,num])=>k==='idade'?`<td class="num ${r.idade>LIMITE_CRITICO?'alerta':''}">${fmt1(r.idade)}</td>`:`<td>${esc(r[k]||'–')}</td>`).join('')}</tr>`).join('')}</tbody>`;
   $('#tabAgingDet').querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.c;ordemAD={c:k,d:ordemAD.c===k?-ordemAD.d:-1};agingDet(filtrados())});
 }
+function irDetalhe(){const b=$('#boxAgingDet');if(!b.hidden)b.scrollIntoView({behavior:'smooth',block:'start'})}
 function baixarCSV(cols,rows,nome){
   const sep=';';
   const out=[cols.map(c=>c[1]).join(sep),...rows.map(r=>cols.map(([k])=>{let v=k==='idade'?fmt1(r.idade):String(r[k]??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(sep))].join('\r\n');
