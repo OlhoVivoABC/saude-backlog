@@ -80,6 +80,15 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .hb.tem-sel .r:not(.sel) .b{background:var(--barra-off)}
 .hb .r.fechado .b{background:#C8C6C4}
 
+/* status com motivo aninhado */
+.hs{grid-template-columns:minmax(150px,max-content) 1fr 44px}
+.hs .xp{display:inline-block;width:14px;color:var(--roxo);font-family:monospace;cursor:pointer}
+.hs .xp.semx{cursor:default}
+.hs .r.f .l{padding-left:22px;color:var(--txt2);font-size:11.5px}
+.hs .r.f .b{background:#B48ACB;height:11px;margin-top:2.5px}
+.hs .r.f .v{font-size:11px}
+.hs .r.f:hover .b{background:var(--roxo)}
+.hs.tem-sel .r.f .b{background:#B48ACB}
 /* colunas (aging) */
 .colunas{display:flex;align-items:flex-end;gap:6px;height:190px;padding-top:18px;border-bottom:1px solid var(--borda)}
 .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:pointer;min-width:0}
@@ -172,10 +181,8 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
             <div class="legenda"><span><i style="background:var(--roxo)"></i>até 7 dias</span><span><i style="background:var(--mag)"></i>acima de 7 dias</span></div>
           </div>
           <div class="vis c5">
-            <h3>Status dos reparos <small>clique para filtrar</small></h3>
-            <div class="hb" id="visStatus"></div>
-            <h3 style="margin-top:14px">Motivo do status <small>top 8</small></h3>
-            <div class="hb" id="visMotivoStatus"></div>
+            <h3>Status dos reparos <small>▸ abre o motivo · clique no nome para filtrar</small></h3>
+            <div class="hb hs" id="visStatus"></div>
           </div>
           <div class="vis c6">
             <h3>Maiores motivos de abertura <small>top 12 · clique para filtrar</small></h3>
@@ -228,7 +235,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 <script>
 /* ================= Configuração ================= */
 const STATUS_ABERTOS = ['AGENDADA','PENDENTE','EXECUCAO','EM ROTA'];
-const MARCA_CABISTA = 'CABISTA';            // procurado no NOTDONEREASON
+const MARCA_CABISTA = 'PENDENTE - REDE EXTERNA'; // NOTDONEREASON que marca o Projeto Cabista
 const FAIXAS = [ // [rótulo, min dias, max dias]
   ['< 1',0,1],['1–2',1,2],['2–3',2,3],['3–5',3,5],['5–7',5,7],['7–15',7,15],['15–30',15,30],['> 30',30,1e9]
 ];
@@ -287,7 +294,7 @@ function lerTexto(txt, nome){
     r.status = r.status || '(sem status)';
     r.motivo = (r.motivo || '(sem motivo)').toUpperCase(); r.motStatus = r.motStatus.toUpperCase(); r.naoExec = r.naoExec.toUpperCase();
     r.at = r.at || '(sem AT)'; r.cidade = r.cidade || '(sem cidade)'; r.cluster = r.cluster || '(sem cluster)';
-    r.cabista = r.naoExec.toUpperCase().includes(MARCA_CABISTA);
+    r.cabista = r.naoExec.toUpperCase().replace(/\s+/g,' ') === MARCA_CABISTA;
     r.emMassiva = !!r.massiva;
     r.prim = chavePrimaria(r);
   }
@@ -399,7 +406,7 @@ function render(manterPop){
     [`Acima de ${LIMITE_CRITICO} dias`,fmt(crit),R.length?fmt1(crit/R.length*100)+'% do recorte':'',true],
     ['Em massiva',fmt(mass),R.length?fmt1(mass/R.length*100)+'% com ID de massiva':''],
     ['Repetidos 30 dias',fmt(rep),R.length?fmt1(rep/R.length*100)+'% do recorte':''],
-    ['Projeto Cabista',fmt(cab),'NOTDONEREASON com "CABISTA"',true],
+    ['Projeto Cabista',fmt(cab),R.length?fmt1(cab/R.length*100)+'% · Pendente Rede Externa':'',true],
   ].map(([r,n,s,m])=>`<div class="kpi ${m?'mag':''}"><div class="rot">${r}</div><div class="num">${n}</div><div class="sub">${s}</div></div>`).join('');
 
   // Aging
@@ -411,14 +418,30 @@ function render(manterPop){
   va.querySelectorAll('.col').forEach(c=>c.onclick=()=>alterna('faixa',c.dataset.i));
 
   // Status (ignora filtro de status para mostrar todos)
-  const st=contar(filtrados('status'),'status');
-  barrasH($('#visStatus'),st,{campo:'status',max:10,fechados:['ENCERRADA','CANCELADA','(sem status)']});
-  barrasH($('#visMotivoStatus'),contar(R.filter(r=>r.motStatus),'motStatus'),{max:8});
+  visStatus();
   // Motivo
   barrasH($('#visMotivo'),contar(filtrados('motivo'),'motivo'),{campo:'motivo',max:12});
 
   matriz(R); primarias(); reparos();
   if(!manterPop) document.querySelectorAll('.pop.aberto').forEach(p=>p.classList.remove('aberto'));
+}
+
+/* Status com motivo do status aninhado */
+const abertosStatus=new Set();
+function visStatus(){
+  const Rs=filtrados('status'); const st=contar(Rs,'status'); const m=Math.max(1,...st.map(d=>d[1]));
+  const fech=['ENCERRADA','CANCELADA','(sem status)'];
+  const el=$('#visStatus'); let h='';
+  for(const [v,n] of st){
+    const filhos=contar(Rs.filter(r=>r.status===v),'motStatus').map(([k,q])=>[k||'(sem motivo)',q]);
+    const temMot=filhos.some(f=>f[0]!=='(sem motivo)'); const ab=abertosStatus.has(v);
+    h+=`<div class="r ${F.status.has(v)&&F.status.size===1?'sel':''} ${fech.includes(v)?'fechado':''}" data-v="${esc(v)}" data-tip="${esc(v)}|${fmt(n)} reparos"><span class="l"><span class="xp ${temMot?'':'semx'}" data-x="${esc(v)}">${temMot?(ab?'▾':'▸'):''}</span>${esc(v)}</span><span class="t"><span class="b" style="width:${n/m*100}%;display:block"></span></span><span class="v">${fmt(n)}</span></div>`;
+    if(ab&&temMot) for(const [k,q] of filhos) h+=`<div class="r f" data-tip="${esc(v)} ▸ ${esc(k)}|${fmt(q)} reparos (${fmt1(q/n*100)}% do status)"><span class="l" title="${esc(k)}">${esc(k)}</span><span class="t"><span class="b" style="width:${q/m*100}%;display:block"></span></span><span class="v">${fmt(q)}</span></div>`;
+  }
+  el.innerHTML=h||'<span class="nota">Sem dados para os filtros atuais</span>';
+  el.querySelectorAll('.xp[data-x]').forEach(x=>x.onclick=e=>{e.stopPropagation();if(!x.textContent)return;const v=x.dataset.x;abertosStatus.has(v)?abertosStatus.delete(v):abertosStatus.add(v);visStatus()});
+  el.querySelectorAll('.r:not(.f)').forEach(r=>r.onclick=()=>{const v=r.dataset.v;
+    if(F.status.size===1&&F.status.has(v)){F.status.clear();STATUS_ABERTOS.forEach(x=>F.status.add(x))}else{F.status.clear();F.status.add(v)} render()});
 }
 
 /* Matriz Cluster > Cidade > AT */
