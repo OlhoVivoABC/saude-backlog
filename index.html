@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saúde do Backlog</title>
+<style>
+:root{
+  --roxo:#660099; --roxo-esc:#4a0070; --roxo-cl:#efe6f5; --mag:#E6007E;
+  --fundo:#F3F2F1; --card:#FFFFFF; --borda:#E1DFDD; --txt:#252423; --txt2:#605E5C; --txt3:#8A8886;
+  --barra:#660099; --barra-off:#D9CCE3;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Segoe UI",-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:13px;color:var(--txt);background:var(--fundo);display:flex;flex-direction:column}
+button{font-family:inherit;font-size:inherit;cursor:pointer}
+
+/* topo */
+.topo{height:48px;background:var(--roxo);color:#fff;display:flex;align-items:center;padding:0 16px;gap:14px;flex:none}
+.marca{font-weight:700;font-size:22px;letter-spacing:-.5px;line-height:1}
+.sep{width:1px;height:22px;background:rgba(255,255,255,.35)}
+.titulo{font-size:15px;font-weight:600}
+.carga{font-size:12px;opacity:.8;margin-left:4px}
+.topo .esp{flex:1}
+.btn-topo{background:transparent;border:1px solid rgba(255,255,255,.55);color:#fff;padding:6px 12px;border-radius:2px}
+.btn-topo:hover{background:rgba(255,255,255,.12)}
+
+/* corpo */
+.corpo{flex:1;display:flex;min-height:0}
+.conteudo{flex:1;overflow:auto;padding:12px 16px 16px}
+
+/* segmentações */
+.slicers{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px}
+.slicer{background:var(--card);border:1px solid var(--borda);padding:6px 8px 7px;min-width:150px;position:relative}
+.slicer label{display:block;font-size:11px;color:var(--txt2);margin-bottom:3px}
+.slicer .valor{border:0;background:transparent;width:100%;text-align:left;padding:0;display:flex;justify-content:space-between;gap:8px;color:var(--txt)}
+.slicer .valor::after{content:"";border:4px solid transparent;border-top-color:var(--txt2);margin-top:6px}
+.pop{position:absolute;top:100%;left:-1px;z-index:20;background:#fff;border:1px solid var(--borda);box-shadow:0 4px 12px rgba(0,0,0,.12);min-width:calc(100% + 2px);max-width:340px;max-height:320px;overflow:auto;padding:4px 0;display:none}
+.pop.aberto{display:block}
+.pop .busca{margin:4px 8px 6px;width:calc(100% - 16px);border:1px solid var(--borda);padding:5px 6px;font:inherit}
+.pop .op{display:flex;gap:8px;align-items:center;padding:4px 10px;white-space:nowrap;cursor:pointer}
+.pop .op:hover{background:var(--fundo)}
+.pop .op input{accent-color:var(--roxo);margin:0}
+.pop .op .n{margin-left:auto;color:var(--txt3);font-variant-numeric:tabular-nums;padding-left:12px}
+.pop .acoes{display:flex;justify-content:space-between;padding:4px 10px;border-bottom:1px solid var(--borda);margin-bottom:4px}
+.pop .acoes button{border:0;background:none;color:var(--roxo);padding:2px 0}
+.toggle{background:var(--card);border:1px solid var(--borda);padding:6px 10px;display:flex;align-items:center;gap:8px;height:43px}
+.toggle input{accent-color:var(--mag);width:15px;height:15px;margin:0}
+.toggle span{font-size:12px}
+.limpar{border:0;background:none;color:var(--roxo);padding:6px 4px;height:43px}
+.limpar:hover{text-decoration:underline}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px}
+.chip{background:var(--roxo-cl);color:var(--roxo-esc);padding:3px 8px;font-size:12px;display:flex;gap:6px;align-items:center}
+.chip button{border:0;background:none;color:var(--roxo-esc);padding:0;font-size:14px;line-height:1}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.kpi{background:var(--card);border:1px solid var(--borda);padding:10px 14px 12px;border-top:3px solid var(--roxo)}
+.kpi.mag{border-top-color:var(--mag)}
+.kpi .rot{font-size:12px;color:var(--txt2)}
+.kpi .num{font-size:28px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.15}
+.kpi .sub{font-size:11px;color:var(--txt3);margin-top:2px}
+
+/* grade de visuais */
+.grade{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+.vis{background:var(--card);border:1px solid var(--borda);padding:10px 12px 12px;min-width:0;display:flex;flex-direction:column}
+.vis h3{margin:0 0 8px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.vis h3 small{font-weight:400;color:var(--txt3);font-size:11px}
+.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+
+/* barras horizontais */
+.hb{display:grid;grid-template-columns:minmax(90px,max-content) 1fr 44px;gap:3px 8px;align-items:center}
+.hb .r{display:contents;cursor:pointer}
+.hb .l{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px;color:var(--txt)}
+.hb .t{height:16px;position:relative}
+.hb .b{height:100%;background:var(--barra);border-radius:0 3px 3px 0;min-width:2px;transition:width .2s}
+.hb .v{font-size:12px;text-align:right;font-variant-numeric:tabular-nums;color:var(--txt2)}
+.hb .r:hover .l{color:var(--roxo)}
+.hb .r:hover .b{background:var(--roxo-esc)}
+.hb.tem-sel .r:not(.sel) .b{background:var(--barra-off)}
+.hb .r.fechado .b{background:#C8C6C4}
+
+/* colunas (aging) */
+.colunas{display:flex;align-items:flex-end;gap:6px;height:190px;padding-top:18px;border-bottom:1px solid var(--borda)}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:pointer;min-width:0}
+.col .v{font-size:11px;color:var(--txt2);margin-bottom:3px;font-variant-numeric:tabular-nums}
+.col .b{width:100%;max-width:46px;background:var(--barra);border-radius:3px 3px 0 0;min-height:2px;transition:height .2s}
+.col.critico .b{background:var(--mag)}
+.col:hover .b{filter:brightness(.85)}
+.colunas.tem-sel .col:not(.sel) .b{background:var(--barra-off)}
+.eixo{display:flex;gap:6px}
+.eixo span{flex:1;text-align:center;font-size:11px;color:var(--txt2);padding-top:4px}
+.legenda{display:flex;gap:14px;font-size:11px;color:var(--txt2);margin-top:8px}
+.legenda i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+
+/* tabelas / matriz */
+.tab{width:100%;border-collapse:collapse;font-size:12px}
+.tab th{text-align:left;font-weight:600;color:var(--txt2);padding:6px 8px;border-bottom:2px solid var(--roxo);background:#fff;position:sticky;top:0;white-space:nowrap;cursor:pointer;user-select:none}
+.tab th.num,.tab td.num{text-align:right;font-variant-numeric:tabular-nums}
+.tab td{padding:5px 8px;border-bottom:1px solid #EDEBE9;white-space:nowrap}
+.tab tr:hover td{background:#FAF9F8}
+.tab .n1 td{font-weight:600;background:#FAF7FC}
+.tab .n2 td:first-child{padding-left:24px}
+.tab .n3 td:first-child{padding-left:44px;color:var(--txt2)}
+.tab .exp{display:inline-block;width:14px;color:var(--roxo);cursor:pointer;font-family:monospace}
+.tab tfoot td{font-weight:600;border-top:2px solid var(--borda);border-bottom:0}
+.rolagem{overflow:auto;max-height:420px}
+.minibar{display:inline-block;height:8px;background:var(--roxo);vertical-align:middle;margin-right:6px;border-radius:0 2px 2px 0}
+.alerta{color:var(--mag);font-weight:600}
+.tag{display:inline-block;padding:1px 6px;font-size:11px;background:var(--fundo);color:var(--txt2)}
+.tag.cab{background:#FDE6F2;color:#A3005A}
+
+/* abas de página estilo Power BI */
+.paginas{height:34px;background:#fff;border-top:1px solid var(--borda);display:flex;align-items:stretch;padding-left:16px;flex:none}
+.paginas button{border:0;background:none;padding:0 18px;color:var(--txt2);border-top:3px solid transparent}
+.paginas button.ativa{color:var(--roxo);font-weight:600;border-top-color:var(--roxo);background:var(--fundo)}
+.pagina{display:none}.pagina.ativa{display:block}
+
+.ferr{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.ferr input[type=search],.ferr input[type=number]{border:1px solid var(--borda);padding:5px 8px;font:inherit;background:#fff}
+.ferr .btn{border:1px solid var(--roxo);background:#fff;color:var(--roxo);padding:5px 12px}
+.ferr .btn:hover{background:var(--roxo-cl)}
+.nota{font-size:11px;color:var(--txt3)}
+
+/* vazio / carregar */
+.vazio{max-width:520px;margin:80px auto;background:#fff;border:1px solid var(--borda);padding:28px 32px;text-align:center}
+.vazio h2{margin:0 0 6px;font-size:18px;font-weight:600}
+.vazio p{color:var(--txt2);margin:0 0 18px}
+.drop{border:1px dashed #A19F9D;padding:26px;color:var(--txt2);cursor:pointer}
+.drop.sobre{border-color:var(--roxo);background:var(--roxo-cl);color:var(--roxo)}
+.btn-p{background:var(--roxo);color:#fff;border:0;padding:8px 18px;margin-top:12px}
+.aviso{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);background:#252423;color:#fff;padding:8px 16px;font-size:12px;display:none;z-index:50}
+
+.tip{position:fixed;pointer-events:none;background:#fff;border:1px solid var(--borda);box-shadow:0 2px 8px rgba(0,0,0,.15);padding:6px 9px;font-size:12px;z-index:60;display:none;max-width:280px}
+.tip b{display:block;margin-bottom:2px}
+
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.c4,.c5,.c6,.c7,.c8{grid-column:span 12}}
+</style>
+</head>
+<body>
+
+<header class="topo">
+  <span class="marca">vivo</span><span class="sep"></span>
+  <span class="titulo">Saúde do Backlog</span>
+  <span class="carga" id="infoCarga"></span>
+  <span class="esp"></span>
+  <button class="btn-topo" id="btnCarregar">Carregar base</button>
+  <input type="file" id="arquivo" accept=".csv,.txt" hidden>
+</header>
+
+<div class="corpo">
+  <main class="conteudo" id="conteudo">
+
+    <div class="vazio" id="telaVazia">
+      <h2>Nenhuma base carregada</h2>
+      <p>Carregue o arquivo BackLogDiario (.csv separado por |). Os dados ficam só neste navegador.</p>
+      <div class="drop" id="drop">Arraste o arquivo aqui ou clique para escolher</div>
+    </div>
+
+    <div id="painel" hidden>
+      <div class="slicers" id="slicers"></div>
+      <div class="chips" id="chips"></div>
+
+      <!-- Página 1 -->
+      <section class="pagina ativa" data-pag="geral">
+        <div class="kpis" id="kpis"></div>
+        <div class="grade">
+          <div class="vis c7">
+            <h3>Aging do backlog <small>dias desde a abertura · clique para filtrar</small></h3>
+            <div class="colunas" id="visAging"></div>
+            <div class="eixo" id="eixoAging"></div>
+            <div class="legenda"><span><i style="background:var(--roxo)"></i>até 7 dias</span><span><i style="background:var(--mag)"></i>acima de 7 dias</span></div>
+          </div>
+          <div class="vis c5">
+            <h3>Status dos reparos <small>clique para filtrar</small></h3>
+            <div class="hb" id="visStatus"></div>
+            <h3 style="margin-top:14px">Motivo do status <small>top 8</small></h3>
+            <div class="hb" id="visMotivoStatus"></div>
+          </div>
+          <div class="vis c6">
+            <h3>Maiores motivos de abertura <small>top 12 · clique para filtrar</small></h3>
+            <div class="hb" id="visMotivo"></div>
+          </div>
+          <div class="vis c6">
+            <h3>Cluster ▸ Cidade ▸ AT <small>clique no ▸ para abrir</small></h3>
+            <div class="rolagem" style="max-height:360px"><table class="tab" id="matriz"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Página 2 -->
+      <section class="pagina" data-pag="primarias">
+        <div class="vis">
+          <h3>Primárias com concentração fora de massiva <small id="subPrim"></small></h3>
+          <div class="ferr">
+            <span>Mínimo de reparos por primária</span>
+            <input type="number" id="minPrim" value="3" min="2" max="50" style="width:64px">
+            <span class="nota">Chave provisória: OLT / slot / porta. Ajustamos quando você me passar a concatenação.</span>
+          </div>
+          <div class="rolagem" style="max-height:calc(100vh - 260px)"><table class="tab" id="tabPrim"></table></div>
+        </div>
+      </section>
+
+      <!-- Página 3 -->
+      <section class="pagina" data-pag="reparos">
+        <div class="vis">
+          <h3>Reparos <small id="subRep"></small></h3>
+          <div class="ferr">
+            <input type="search" id="buscaRep" placeholder="Buscar SS, endereço, OLT, motivo…" style="width:300px">
+            <button class="btn" id="btnExport">Exportar CSV</button>
+          </div>
+          <div class="rolagem" style="max-height:calc(100vh - 260px)"><table class="tab" id="tabRep"></table></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<nav class="paginas" id="abas">
+  <button class="ativa" data-pag="geral">Visão geral</button>
+  <button data-pag="primarias">Primárias</button>
+  <button data-pag="reparos">Reparos</button>
+</nav>
+
+<div class="aviso" id="aviso"></div>
+<div class="tip" id="tip"></div>
+
+<script>
+/* ================= Configuração ================= */
+const STATUS_ABERTOS = ['AGENDADA','PENDENTE','EXECUCAO','EM ROTA'];
+const MARCA_CABISTA = 'CABISTA';            // procurado no NOTDONEREASON
+const FAIXAS = [ // [rótulo, min dias, max dias]
+  ['< 1',0,1],['1–2',1,2],['2–3',2,3],['3–5',3,5],['5–7',5,7],['7–15',7,15],['15–30',15,30],['> 30',30,1e9]
+];
+const LIMITE_CRITICO = 7;
+// chave da primária (provisória) — trocar quando definirmos a concatenação
+const chavePrimaria = r => (r.olt && r.slot && r.porta) ? `${r.olt} / ${r.slot} / ${r.porta}` : '';
+const COLS = {ss:'COD_SS',status:'STATUS',motStatus:'STATUS_REASON',dtStatus:'DATA_STATUS',end:'STREETNAME',bairro:'NEIGHBORDHOOD',
+  produto:'SPECIFICATION_PRODUCT',motivo:'DETAIL',abertura:'DATA_ABERTURA',vencimento:'DATA_VENCIMENTO',cidade:'CITY',cluster:'CLUSTER_',
+  naoExec:'NOTDONEREASON',segmento:'CUSTOMER_SEGMENT',agendada:'DATA_AGENDADA',tec:'SERVICE_TECHNOLOGY',at:'TELEPHONIC_AREA',
+  olt:'OLT',porta:'OLT_PORTA',slot:'OLT_SLOT',splitter:'SPLITTER_FIBRA_L2',massiva:'ID_MASSIVA',stMassiva:'STATUS_MASSIVA',
+  carga:'DATA_CARGA',repetido:'TOTAL_REPETIDO_30D_PL',anatel:'FLAG_ANATEL'};
+
+/* ================= Estado ================= */
+let BASE = [];        // linhas GPON
+let REF = null;       // data/hora da carga
+let NOME_ARQ = '';
+const F = {cluster:new Set(),cidade:new Set(),at:new Set(),status:new Set(STATUS_ABERTOS),motivo:new Set(),faixa:new Set(),cabista:false};
+const ROT = {cluster:'Cluster',cidade:'Cidade',at:'AT',status:'Status',motivo:'Motivo de abertura',faixa:'Aging'};
+const abertosMatriz = new Set();
+let ordemRep = {c:'idade',d:-1}, ordemPrim = {c:'qtd',d:-1};
+
+/* ================= Utilidades ================= */
+const $ = s => document.querySelector(s);
+const fmt = n => n.toLocaleString('pt-BR');
+const fmt1 = n => isFinite(n) ? n.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}) : '–';
+const esc = s => String(s ?? '').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function aviso(t){const a=$('#aviso');a.textContent=t;a.style.display='block';clearTimeout(aviso.t);aviso.t=setTimeout(()=>a.style.display='none',3200)}
+function data(s){ // dd/mm/aaaa hh:mm:ss
+  const m=/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(s||''); if(!m) return null;
+  return new Date(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+}
+function corrige(s){ // conserta texto UTF-8 lido como Latin-1 (ex.: "NÃ£O" -> "NÃO")
+  if(!/[ÃÂ]/.test(s)) return s;
+  try{const b=new Uint8Array([...s].map(c=>{const k=c.charCodeAt(0);if(k>255)throw 0;return k}));return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){return s}
+}
+const faixaDe = d => FAIXAS.findIndex(f=>d>=f[1]&&d<f[2]);
+
+/* ================= Leitura da base ================= */
+function lerTexto(txt, nome){
+  const linhas = txt.split(/\r?\n/).filter(l=>l.trim());
+  const cab = linhas[0].split('|').map(h=>h.trim());
+  const idx = {}; for(const k in COLS){idx[k]=cab.indexOf(COLS[k])}
+  if(idx.ss<0||idx.status<0||idx.abertura<0){aviso('Arquivo não reconhecido: colunas COD_SS / STATUS / DATA_ABERTURA não encontradas');return}
+  const rows=[]; let total=0, refMax=null;
+  for(let i=1;i<linhas.length;i++){
+    const c=linhas[i].split('|'); total++;
+    const r={}; for(const k in idx){r[k]= idx[k]>=0 ? corrige((c[idx[k]]||'').trim()) : ''}
+    if(!/GPON/i.test(r.tec)) continue;
+    const dc=data(r.carga); if(dc&&(!refMax||dc>refMax)) refMax=dc;
+    rows.push(r);
+  }
+  REF = refMax || new Date();
+  for(const r of rows){
+    const d=data(r.abertura); r.idade = d ? Math.max(0,(REF-d)/864e5) : NaN;
+    r.faixa = isFinite(r.idade) ? faixaDe(r.idade) : -1;
+    r.status = r.status || '(sem status)';
+    r.motivo = (r.motivo || '(sem motivo)').toUpperCase(); r.motStatus = r.motStatus.toUpperCase(); r.naoExec = r.naoExec.toUpperCase();
+    r.at = r.at || '(sem AT)'; r.cidade = r.cidade || '(sem cidade)'; r.cluster = r.cluster || '(sem cluster)';
+    r.cabista = r.naoExec.toUpperCase().includes(MARCA_CABISTA);
+    r.emMassiva = !!r.massiva;
+    r.prim = chavePrimaria(r);
+  }
+  BASE = rows; NOME_ARQ = nome||'';
+  try{localStorage.setItem('sdb_base',JSON.stringify({ref:REF.getTime(),nome:NOME_ARQ,total,rows}))}catch(e){}
+  montar(total);
+  aviso('Base carregada com sucesso');
+}
+function carregarArquivo(file){
+  const fr=new FileReader();
+  fr.onload=()=>lerTexto(new TextDecoder('windows-1252').decode(new Uint8Array(fr.result)), file.name);
+  fr.readAsArrayBuffer(file);
+}
+
+/* ================= Filtros ================= */
+function passa(r, ignora){
+  for(const k of ['cluster','cidade','at','status','motivo']){
+    if(k!==ignora && F[k].size && !F[k].has(r[k])) return false;
+  }
+  if(ignora!=='faixa' && F.faixa.size && !F.faixa.has(String(r.faixa))) return false;
+  if(F.cabista && !r.cabista) return false;
+  return true;
+}
+const filtrados = ign => BASE.filter(r=>passa(r,ign));
+function alterna(k,v){ F[k].has(v)?F[k].delete(v):F[k].add(v); render() }
+
+function contar(rows,campo){const m=new Map();for(const r of rows){m.set(r[campo],(m.get(r[campo])||0)+1)}return [...m].sort((a,b)=>b[1]-a[1])}
+
+/* ================= Segmentações ================= */
+function montarSlicers(){
+  const s=$('#slicers'); s.innerHTML='';
+  for(const k of ['cluster','cidade','at','status','motivo']){
+    const d=document.createElement('div'); d.className='slicer'; d.dataset.k=k;
+    d.innerHTML=`<label>${ROT[k]}</label><button class="valor"><span></span></button><div class="pop"></div>`;
+    d.querySelector('.valor').onclick=e=>{e.stopPropagation();abrirPop(d,k)};
+    s.appendChild(d);
+  }
+  const t=document.createElement('label'); t.className='toggle';
+  t.innerHTML=`<input type="checkbox" id="chkCab"><span>Somente Projeto Cabista</span>`;
+  s.appendChild(t);
+  t.querySelector('input').onchange=e=>{F.cabista=e.target.checked;render()};
+  const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
+  l.onclick=()=>{for(const k in ROT)F[k].clear();STATUS_ABERTOS.forEach(x=>F.status.add(x));F.cabista=false;$('#chkCab').checked=false;render()};
+  s.appendChild(l);
+}
+function abrirPop(d,k){
+  document.querySelectorAll('.pop.aberto').forEach(p=>{if(p.parentNode!==d)p.classList.remove('aberto')});
+  const p=d.querySelector('.pop'); if(p.classList.toggle('aberto')) desenharPop(p,k,'');
+}
+function desenharPop(p,k,busca){
+  const ops=contar(filtrados(k),k);
+  // mantém selecionados mesmo zerados
+  for(const v of F[k]) if(!ops.find(o=>o[0]===v)) ops.push([v,0]);
+  if(k==='status'){const ordem=[...STATUS_ABERTOS,'ENCERRADA','CANCELADA'];ops.sort((a,b)=>((ordem.indexOf(a[0])+99)%99)-((ordem.indexOf(b[0])+99)%99)||b[1]-a[1])}
+  const lista=ops.filter(o=>!busca||o[0].toLowerCase().includes(busca.toLowerCase()));
+  p.innerHTML=`${ops.length>8?`<input class="busca" placeholder="Pesquisar" value="${esc(busca)}">`:''}
+    <div class="acoes"><button data-a="todos">Selecionar tudo</button><button data-a="nenhum">Limpar</button></div>
+    ${lista.map(([v,n])=>`<label class="op"><input type="checkbox" value="${esc(v)}" ${F[k].has(v)?'checked':''}><span>${esc(v)}</span><span class="n">${fmt(n)}</span></label>`).join('')}`;
+  p.onclick=e=>e.stopPropagation();
+  const b=p.querySelector('.busca'); if(b){b.oninput=()=>{desenharPop(p,k,b.value);const nb=p.querySelector('.busca');nb.focus();nb.setSelectionRange(nb.value.length,nb.value.length)}}
+  p.querySelectorAll('.op input').forEach(i=>i.onchange=()=>{i.checked?F[k].add(i.value):F[k].delete(i.value);render(true)});
+  p.querySelector('[data-a=todos]').onclick=()=>{lista.forEach(o=>F[k].add(o[0]));render(true);desenharPop(p,k,busca)};
+  p.querySelector('[data-a=nenhum]').onclick=()=>{F[k].clear();render(true);desenharPop(p,k,busca)};
+}
+document.addEventListener('click',()=>document.querySelectorAll('.pop.aberto').forEach(p=>p.classList.remove('aberto')));
+
+function atualizarSlicers(){
+  document.querySelectorAll('.slicer').forEach(d=>{
+    const k=d.dataset.k, n=F[k].size;
+    d.querySelector('.valor span').textContent = n===0?'Tudo': n===1?[...F[k]][0]: k==='status'&&STATUS_ABERTOS.every(x=>F.status.has(x))&&n===STATUS_ABERTOS.length?'Backlog aberto':`${n} selecionados`;
+  });
+  // chips dos filtros vindos dos visuais
+  const c=$('#chips'); c.innerHTML='';
+  if(F.faixa.size) c.innerHTML+=`<span class="chip">Aging: ${[...F.faixa].map(i=>FAIXAS[i][0]+' d').join(', ')} <button data-k="faixa" title="Remover">×</button></span>`;
+  c.querySelectorAll('button').forEach(b=>b.onclick=()=>{F[b.dataset.k].clear();render()});
+}
+
+/* ================= Visuais ================= */
+function barrasH(el,dados,{campo,max=12,fechados=[]}={}){
+  const top=dados.slice(0,max), m=Math.max(1,...top.map(d=>d[1]));
+  const sel=campo?F[campo]:new Set();
+  const temSel = campo && sel.size && !(campo==='status');
+  el.classList.toggle('tem-sel',!!temSel);
+  el.innerHTML = top.length? top.map(([l,v])=>`<div class="r ${sel.has(l)?'sel':''} ${fechados.includes(l)?'fechado':''}" data-v="${esc(l)}" data-tip="${esc(l)}|${fmt(v)} reparos">
+    <span class="l" title="${esc(l)}">${esc(l)}</span><span class="t"><span class="b" style="width:${v/m*100}%;display:block"></span></span><span class="v">${fmt(v)}</span></div>`).join('')
+    : '<span class="nota">Sem dados para os filtros atuais</span>';
+  if(campo) el.querySelectorAll('.r').forEach(r=>r.onclick=()=>{
+    if(campo==='status'){ // clique no status: isola aquele status (clique de novo volta ao backlog aberto)
+      const v=r.dataset.v; if(F.status.size===1&&F.status.has(v)){F.status.clear();STATUS_ABERTOS.forEach(x=>F.status.add(x))}else{F.status.clear();F.status.add(v)} render();
+    } else alterna(campo,r.dataset.v);
+  });
+}
+
+function render(manterPop){
+  const R = filtrados();
+  atualizarSlicers();
+
+  // KPIs
+  const id=R.map(r=>r.idade).filter(isFinite).sort((a,b)=>a-b);
+  const media=id.reduce((s,x)=>s+x,0)/id.length;
+  const mediana=id.length?(id.length%2?id[(id.length-1)/2]:(id[id.length/2-1]+id[id.length/2])/2):NaN;
+  const crit=R.filter(r=>r.idade>LIMITE_CRITICO).length;
+  const mass=R.filter(r=>r.emMassiva).length;
+  const cab=R.filter(r=>r.cabista).length;
+  const rep=R.filter(r=>r.repetido==='1').length;
+  $('#kpis').innerHTML=[
+    ['Reparos no recorte',fmt(R.length),`de ${fmt(BASE.length)} GPON na base`],
+    ['Idade média (dias)',fmt1(media),`mediana ${fmt1(mediana)} dias`],
+    [`Acima de ${LIMITE_CRITICO} dias`,fmt(crit),R.length?fmt1(crit/R.length*100)+'% do recorte':'',true],
+    ['Em massiva',fmt(mass),R.length?fmt1(mass/R.length*100)+'% com ID de massiva':''],
+    ['Repetidos 30 dias',fmt(rep),R.length?fmt1(rep/R.length*100)+'% do recorte':''],
+    ['Projeto Cabista',fmt(cab),'NOTDONEREASON com "CABISTA"',true],
+  ].map(([r,n,s,m])=>`<div class="kpi ${m?'mag':''}"><div class="rot">${r}</div><div class="num">${n}</div><div class="sub">${s}</div></div>`).join('');
+
+  // Aging
+  const Ra=filtrados('faixa'); const cont=FAIXAS.map(()=>0); Ra.forEach(r=>{if(r.faixa>=0)cont[r.faixa]++});
+  const mx=Math.max(1,...cont);
+  const va=$('#visAging'); va.classList.toggle('tem-sel',F.faixa.size>0);
+  va.innerHTML=FAIXAS.map((f,i)=>`<div class="col ${f[1]>=LIMITE_CRITICO?'critico':''} ${F.faixa.has(String(i))?'sel':''}" data-i="${i}" data-tip="${f[0]} dias|${fmt(cont[i])} reparos (${Ra.length?fmt1(cont[i]/Ra.length*100):0}%)"><span class="v">${fmt(cont[i])}</span><span class="b" style="height:${cont[i]/mx*85}%"></span></div>`).join('');
+  $('#eixoAging').innerHTML=FAIXAS.map(f=>`<span>${f[0]}</span>`).join('');
+  va.querySelectorAll('.col').forEach(c=>c.onclick=()=>alterna('faixa',c.dataset.i));
+
+  // Status (ignora filtro de status para mostrar todos)
+  const st=contar(filtrados('status'),'status');
+  barrasH($('#visStatus'),st,{campo:'status',max:10,fechados:['ENCERRADA','CANCELADA','(sem status)']});
+  barrasH($('#visMotivoStatus'),contar(R.filter(r=>r.motStatus),'motStatus'),{max:8});
+  // Motivo
+  barrasH($('#visMotivo'),contar(filtrados('motivo'),'motivo'),{campo:'motivo',max:12});
+
+  matriz(R); primarias(); reparos();
+  if(!manterPop) document.querySelectorAll('.pop.aberto').forEach(p=>p.classList.remove('aberto'));
+}
+
+/* Matriz Cluster > Cidade > AT */
+function agrega(rows){const id=rows.map(r=>r.idade).filter(isFinite);return{q:rows.length,m:id.reduce((s,x)=>s+x,0)/id.length,c:rows.filter(r=>r.idade>LIMITE_CRITICO).length}}
+function matriz(R){
+  const t=$('#matriz'); const tot=agrega(R); const mxq=Math.max(1,...contar(R,'cluster').map(x=>x[1]));
+  const linha=(nv,chave,nome,a,temFilhos)=>`<tr class="n${nv}"><td>${temFilhos?`<span class="exp" data-c="${esc(chave)}">${abertosMatriz.has(chave)?'▾':'▸'}</span>`:'<span class="exp"></span>'}${esc(nome)}</td>
+    <td class="num"><span class="minibar" style="width:${a.q/mxq*60}px"></span>${fmt(a.q)}</td><td class="num">${fmt1(a.m)}</td><td class="num ${a.q&&a.c/a.q>.5?'alerta':''}">${a.q?fmt1(a.c/a.q*100)+'%':'–'}</td></tr>`;
+  let h=`<thead><tr><th>Cluster / Cidade / AT</th><th class="num">Reparos</th><th class="num">Idade média</th><th class="num">% > ${LIMITE_CRITICO} dias</th></tr></thead><tbody>`;
+  for(const [cl] of contar(R,'cluster')){
+    const rc=R.filter(r=>r.cluster===cl); const k1=cl; h+=linha(1,k1,cl,agrega(rc),true);
+    if(!abertosMatriz.has(k1)) continue;
+    for(const [ci] of contar(rc,'cidade')){
+      const rci=rc.filter(r=>r.cidade===ci); const k2=k1+'›'+ci; h+=linha(2,k2,ci,agrega(rci),true);
+      if(!abertosMatriz.has(k2)) continue;
+      for(const [at] of contar(rci,'at')) h+=linha(3,k2+'›'+at,at,agrega(rci.filter(r=>r.at===at)),false);
+    }
+  }
+  h+=`</tbody><tfoot><tr><td>Total</td><td class="num">${fmt(tot.q)}</td><td class="num">${fmt1(tot.m)}</td><td class="num">${tot.q?fmt1(tot.c/tot.q*100)+'%':'–'}</td></tr></tfoot>`;
+  t.innerHTML=h;
+  t.querySelectorAll('.exp[data-c]').forEach(e=>e.onclick=()=>{const c=e.dataset.c;abertosMatriz.has(c)?abertosMatriz.delete(c):abertosMatriz.add(c);matriz(filtrados())});
+}
+
+/* Primárias concentradas sem massiva */
+function primarias(){
+  const min=Math.max(2,+$('#minPrim').value||3);
+  const R=filtrados().filter(r=>r.prim);
+  const g=new Map(); for(const r of R){if(!g.has(r.prim))g.set(r.prim,[]);g.get(r.prim).push(r)}
+  let lin=[];
+  for(const [k,rs] of g){
+    const sem=rs.filter(r=>!r.emMassiva); if(sem.length<min) continue;
+    const a=agrega(sem); const mot=contar(sem,'motivo')[0];
+    lin.push({k,cidade:contar(sem,'cidade')[0][0],at:contar(sem,'at')[0][0],qtd:sem.length,mass:rs.length-sem.length,media:a.m,
+      max:Math.max(...sem.map(r=>r.idade).filter(isFinite)),motivo:mot[0]+` (${mot[1]})`,spl:new Set(sem.map(r=>r.splitter).filter(Boolean)).size,cab:sem.some(r=>r.cabista)});
+  }
+  const c=ordemPrim.c; lin.sort((a,b)=>(typeof a[c]==='string'?a[c].localeCompare(b[c]):a[c]-b[c])*ordemPrim.d);
+  $('#subPrim').textContent=`${fmt(lin.length)} primárias · ${fmt(lin.reduce((s,l)=>s+l.qtd,0))} reparos`;
+  const cols=[['k','Primária (OLT / slot / porta)'],['cidade','Cidade'],['at','AT'],['qtd','Reparos sem massiva',1],['mass','Já em massiva',1],['spl','Splitters distintos',1],['media','Idade média',1],['max','Mais antigo (dias)',1],['motivo','Motivo principal']];
+  $('#tabPrim').innerHTML=`<thead><tr>${cols.map(([k,n,num])=>`<th class="${num?'num':''}" data-c="${k}">${n}${ordemPrim.c===k?(ordemPrim.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>${
+    lin.length?lin.map(l=>`<tr><td>${esc(l.k)} ${l.cab?'<span class="tag cab">Cabista</span>':''}</td><td>${esc(l.cidade)}</td><td>${esc(l.at)}</td><td class="num"><b>${fmt(l.qtd)}</b></td><td class="num">${l.mass?fmt(l.mass):''}</td><td class="num">${fmt(l.spl)}</td><td class="num">${fmt1(l.media)}</td><td class="num ${l.max>LIMITE_CRITICO?'alerta':''}">${fmt1(l.max)}</td><td>${esc(l.motivo)}</td></tr>`).join('')
+    :`<tr><td colspan="9" class="nota">Nenhuma primária com ${min}+ reparos fora de massiva nos filtros atuais</td></tr>`}</tbody>`;
+  $('#tabPrim').querySelectorAll('th').forEach(th=>th.onclick=()=>{const c=th.dataset.c;ordemPrim={c,d:ordemPrim.c===c?-ordemPrim.d:-1};primarias()});
+}
+
+/* Tabela de reparos */
+const COLS_REP=[['ss','SS'],['status','Status'],['motStatus','Motivo status'],['motivo','Motivo abertura'],['produto','Produto'],['idade','Idade (dias)',1],['abertura','Abertura'],['agendada','Agendada'],['cluster','Cluster'],['cidade','Cidade'],['at','AT'],['prim','Primária'],['splitter','Splitter L2'],['massiva','ID massiva'],['naoExec','Não executado'],['end','Endereço']];
+function linhasRep(){
+  const q=$('#buscaRep').value.trim().toLowerCase();
+  let R=filtrados(); if(q) R=R.filter(r=>COLS_REP.some(([k])=>String(r[k]).toLowerCase().includes(q)));
+  const c=ordemRep.c; R.sort((a,b)=>(c==='idade'?(a.idade||0)-(b.idade||0):String(a[c]).localeCompare(String(b[c])))*ordemRep.d);
+  return R;
+}
+function reparos(){
+  const R=linhasRep(); const MAX=500;
+  $('#subRep').textContent=`${fmt(R.length)} reparos${R.length>MAX?` · mostrando ${MAX} (use a busca ou exporte)`:''}`;
+  $('#tabRep').innerHTML=`<thead><tr>${COLS_REP.map(([k,n,num])=>`<th class="${num?'num':''}" data-c="${k}">${n}${ordemRep.c===k?(ordemRep.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>${
+    R.slice(0,MAX).map(r=>`<tr>${COLS_REP.map(([k,,num])=>k==='idade'?`<td class="num ${r.idade>LIMITE_CRITICO?'alerta':''}">${fmt1(r.idade)}</td>`:k==='naoExec'&&r.cabista?`<td><span class="tag cab">${esc(r[k])}</span></td>`:`<td class="${num?'num':''}">${esc(r[k])}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  $('#tabRep').querySelectorAll('th').forEach(th=>th.onclick=()=>{const c=th.dataset.c;ordemRep={c,d:ordemRep.c===c?-ordemRep.d:-1};reparos()});
+}
+function exportar(){
+  const R=linhasRep(); const sep=';';
+  const out=[COLS_REP.map(c=>c[1]).join(sep),...R.map(r=>COLS_REP.map(([k])=>{let v=k==='idade'?fmt1(r.idade):String(r[k]??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(sep))].join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+out],{type:'text/csv;charset=utf-8'}));
+  a.download='saude_do_backlog_reparos.csv'; a.click();
+}
+
+/* ================= Montagem ================= */
+function montar(total){
+  $('#telaVazia').hidden=true; $('#painel').hidden=false;
+  const p=n=>String(n).padStart(2,'0');
+  $('#infoCarga').textContent=`GPON · carga ${p(REF.getDate())}/${p(REF.getMonth()+1)}/${REF.getFullYear()} ${p(REF.getHours())}:${p(REF.getMinutes())} · ${fmt(BASE.length)} de ${fmt(total||BASE.length)} reparos`;
+  montarSlicers(); render();
+}
+
+$('#btnCarregar').onclick=()=>$('#arquivo').click();
+$('#drop').onclick=()=>$('#arquivo').click();
+$('#arquivo').onchange=e=>{if(e.target.files[0])carregarArquivo(e.target.files[0]);e.target.value=''};
+['dragover','dragenter'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.add('sobre')}));
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').classList.remove('sobre')});
+document.addEventListener('drop',e=>{e.preventDefault();$('#drop').classList.remove('sobre');const f=e.dataTransfer.files[0];if(f)carregarArquivo(f)});
+$('#minPrim').oninput=primarias;
+$('#buscaRep').oninput=reparos;
+$('#btnExport').onclick=exportar;
+$('#abas').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#abas button,.pagina').forEach(x=>x.classList.toggle('ativa',x.dataset.pag===b.dataset.pag));
+});
+
+// tooltip
+const tip=$('#tip');
+document.addEventListener('mousemove',e=>{
+  const t=e.target.closest('[data-tip]'); if(!t){tip.style.display='none';return}
+  const [a,b]=t.dataset.tip.split('|'); tip.innerHTML=`<b>${esc(a)}</b>${esc(b)}`; tip.style.display='block';
+  tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+'px'; tip.style.top=(e.clientY+14)+'px';
+});
+
+// reabre a última base carregada neste navegador
+try{const s=JSON.parse(localStorage.getItem('sdb_base')||'null');if(s&&s.rows){BASE=s.rows;REF=new Date(s.ref);NOME_ARQ=s.nome;montar(s.total)}}catch(e){}
+</script>
+</body>
+</html>
