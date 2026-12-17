@@ -255,6 +255,8 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 
 <script>
 /* ================= Configuração ================= */
+// motivos do status que contam como "já em massiva" (além de ter ID_MASSIVA)
+const MOTIVOS_MASSIVA = ['ABERTA MASSIVA','MASSIVA EM ANALISE'];
 const VERSAO_BASE = 4; // sobe quando o site passa a ler colunas novas da base
 const STATUS_ABERTOS = ['AGENDADA','PENDENTE','EXECUCAO','EM ROTA'];
 const MARCA_CABISTA = 'PENDENTE - REDE EXTERNA'; // NOTDONEREASON que marca o Projeto Cabista
@@ -344,7 +346,8 @@ function derivar(rows){
     r.idAt = ID_AT(r.parent3); r.at = r.idAt || r.at || '(sem AT)'; r.cidade = r.cidade || '(sem cidade)'; r.cluster = r.cluster || '(sem cluster)';
     r.prev = r.motivo.startsWith('PREV/');
     r.cabista = r.naoExec.replace(/\s+/g,' ') === MARCA_CABISTA;
-    r.emMassiva = !!r.massiva;
+    const ms=r.motStatus.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    r.emMassiva = !!r.massiva || MOTIVOS_MASSIVA.includes(ms);
     r.idFac = ID_FAC(r.resumo||'');
     r.idCnl = ID_CNL(r.parent3);
     r.fac = FAC(r);
@@ -461,7 +464,7 @@ function render(manterPop){
     ['Reparos no recorte',fmt(R.length),`de ${fmt(BASE.length)} GPON na base`],
     ['Idade média (dias)',fmt1(media),`mediana ${fmt1(mediana)} dias`],
     [`Acima de ${LIMITE_CRITICO} dias`,fmt(crit),R.length?fmt1(crit/R.length*100)+'% do recorte':'',true],
-    ['Em massiva',fmt(mass),R.length?fmt1(mass/R.length*100)+'% com ID de massiva':''],
+    ['Em massiva',fmt(mass),R.length?fmt1(mass/R.length*100)+'% · ID, aberta ou em análise':''],
     ['Repetidos 30 dias',fmt(rep),R.length?fmt1(rep/R.length*100)+'% do recorte':''],
     ['Projeto Cabista',fmt(cab),R.length?fmt1(cab/R.length*100)+'% · Pendente Rede Externa':'',true],
   ].map(([r,n,s,m])=>`<div class="kpi ${m?'mag':''}"><div class="rot">${r}</div><div class="num">${n}</div><div class="sub">${s}</div></div>`).join('');
