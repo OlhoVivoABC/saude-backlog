@@ -45,6 +45,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .pop .op .n{margin-left:auto;color:var(--txt3);font-variant-numeric:tabular-nums;padding-left:12px}
 .pop .acoes{display:flex;justify-content:space-between;padding:4px 10px;border-bottom:1px solid var(--borda);margin-bottom:4px}
 .pop .acoes button{border:0;background:none;color:var(--roxo);padding:2px 0}
+.slicer .sel{border:0;background:transparent;width:100%;padding:0;font:inherit;color:var(--txt);cursor:pointer;outline:none}
 .toggle{background:var(--card);border:1px solid var(--borda);padding:6px 10px;display:flex;align-items:center;gap:8px;height:43px}
 .toggle input{accent-color:var(--mag);width:15px;height:15px;margin:0}
 .toggle span{font-size:12px}
@@ -122,6 +123,19 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 .tag{display:inline-block;padding:1px 6px;font-size:11px;background:var(--fundo);color:var(--txt2)}
 .tag.cab{background:#FDE6F2;color:#A3005A}
 
+/* explosão da FAC */
+.facrow{cursor:pointer}
+.facrow.aberta td{background:#F6F0FA;font-weight:600}
+.facdet>td{padding:0 0 10px 22px;background:#FBF9FD;white-space:normal}
+.facbox{max-width:calc(100vw - 90px);border-left:3px solid var(--roxo);padding:8px 10px 6px;background:#fff}
+.facres{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:8px;font-size:11.5px}
+.facres div{display:flex;flex-direction:column;gap:2px;min-width:140px}
+.facres b{font-size:11px;color:var(--txt2);font-weight:600;margin-bottom:2px}
+.facres i{font-style:normal;color:var(--txt3);margin-left:4px;font-variant-numeric:tabular-nums}
+.tab.sub th{position:static;border-bottom:1px solid var(--roxo);font-size:11px;padding:4px 8px}
+.tab.sub td{font-size:11.5px;padding:4px 8px}
+.tab.sub tr.emmass td{color:var(--txt3)}
+.facacao{text-align:right;padding-top:6px}
 /* abas de página estilo Power BI */
 .paginas{height:34px;background:#fff;border-top:1px solid var(--borda);display:flex;align-items:stretch;padding-left:16px;flex:none}
 .paginas button{border:0;background:none;padding:0 18px;color:var(--txt2);border-top:3px solid transparent}
@@ -209,7 +223,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
           <div class="ferr">
             <span>Mínimo de reparos por primária</span>
             <input type="number" id="minPrim" value="3" min="2" max="50" style="width:64px">
-            <span class="nota">Chave provisória: OLT / slot / porta. Ajustamos quando você me passar a concatenação.</span>
+            <span class="nota">Primária = FAC (ID_CNL + ID_AT + "_" + ID_FAC). FAC com ID_FAC "N/E" ou "TT Light" fica fora.</span>
           </div>
           <div class="rolagem" style="max-height:calc(100vh - 260px)"><table class="tab" id="tabPrim"></table></div>
         </div>
@@ -241,7 +255,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer}
 
 <script>
 /* ================= Configuração ================= */
-const VERSAO_BASE = 2; // sobe quando o site passa a ler colunas novas da base
+const VERSAO_BASE = 4; // sobe quando o site passa a ler colunas novas da base
 const STATUS_ABERTOS = ['AGENDADA','PENDENTE','EXECUCAO','EM ROTA'];
 const MARCA_CABISTA = 'PENDENTE - REDE EXTERNA'; // NOTDONEREASON que marca o Projeto Cabista
 const FAIXAS = [ // [rótulo, min dias, max dias]
@@ -249,18 +263,35 @@ const FAIXAS = [ // [rótulo, min dias, max dias]
 ];
 const LIMITE_CRITICO = 7;
 // chave da primária (provisória) — trocar quando definirmos a concatenação
-const chavePrimaria = r => (r.olt && r.slot && r.porta) ? `${r.olt} / ${r.slot} / ${r.porta}` : '';
 const COLS = {ss:'COD_SS',status:'STATUS',motStatus:'STATUS_REASON',dtStatus:'DATA_STATUS',end:'STREETNAME',bairro:'NEIGHBORDHOOD',
   produto:'SPECIFICATION_PRODUCT',motivo:'DETAIL',abertura:'DATA_ABERTURA',vencimento:'DATA_VENCIMENTO',cidade:'CITY',cluster:'CLUSTER_',
   naoExec:'NOTDONEREASON',segmento:'CUSTOMER_SEGMENT',agendada:'DATA_AGENDADA',tec:'SERVICE_TECHNOLOGY',at:'TELEPHONIC_AREA',
   olt:'OLT',porta:'OLT_PORTA',slot:'OLT_SLOT',splitter:'SPLITTER_FIBRA_L2',massiva:'ID_MASSIVA',stMassiva:'STATUS_MASSIVA',
-  carga:'DATA_CARGA',designador:'DESIGNATOR',repetido:'TOTAL_REPETIDO_30D_PL',anatel:'FLAG_ANATEL'};
+  carga:'DATA_CARGA',designador:'DESIGNATOR',resumo:'PHYSICALRESOURCESUMMARY',parent3:'PARENT3',repetido:'TOTAL_REPETIDO_30D_PL',anatel:'FLAG_ANATEL'};
+
+/* ============ Colunas calculadas (fórmulas do Excel) ============ */
+// ID_FAC  =SEERRO(EXT.TEXTO(R,PROCURAR("Cabo: ",R)+6,PROCURAR(" Lateral",R)-PROCURAR("Cabo: ",R)-6),"TT Light")   R = PHYSICALRESOURCESUMMARY
+function ID_FAC(R){
+  const a=R.indexOf('Cabo: '), b=R.indexOf(' Lateral');
+  if(a<0||b<0) return 'TT Light';
+  const n=b-a-6; if(n<0) return 'TT Light';
+  return R.substr(a+6,n);
+}
+
+// ID_CNL  =ESQUERDA(CU;5)   CU = PARENT3
+const ID_CNL = CU => (CU||'').substr(0,5);
+// ID_AT   =DIREITA(CU;2)    CU = PARENT3
+const ID_AT = CU => (CU||'').slice(-2);
+// FAC     =ID_CNL&ID_AT&"_"&ID_FAC
+const FAC = r => r.idCnl + r.idAt + '_' + r.idFac;
+// FACs que não identificam uma primária real ficam fora do ranking de primárias
+const FAC_SEM_PRIMARIA = ['N/E','TT Light'];
 
 /* ================= Estado ================= */
 let BASE = [];        // linhas GPON
 let REF = null;       // data/hora da carga
 let NOME_ARQ = '';
-const F = {cluster:new Set(),cidade:new Set(),at:new Set(),status:new Set(STATUS_ABERTOS),motivo:new Set(),faixa:new Set(),motStatus:new Set(),cabista:false};
+const F = {cluster:new Set(),cidade:new Set(),at:new Set(),status:new Set(STATUS_ABERTOS),motivo:new Set(),faixa:new Set(),motStatus:new Set(),cabista:false,prev:'todos'};
 let statusIsolado=false; // true quando o status foi escolhido clicando no visual
 const ROT = {cluster:'Cluster',cidade:'Cidade',at:'AT',status:'Status',motivo:'Motivo de abertura',faixa:'Aging'};
 const abertosMatriz = new Set();
@@ -310,10 +341,14 @@ function derivar(rows){
     r.faixa = isFinite(r.idade) ? faixaDe(r.idade) : -1;
     r.status = r.status || '(sem status)';
     r.motivo = (r.motivo || '(sem motivo)').toUpperCase(); r.motStatus = (r.motStatus||'').toUpperCase(); r.naoExec = (r.naoExec||'').toUpperCase();
-    r.at = r.at || '(sem AT)'; r.cidade = r.cidade || '(sem cidade)'; r.cluster = r.cluster || '(sem cluster)';
+    r.idAt = ID_AT(r.parent3); r.at = r.idAt || r.at || '(sem AT)'; r.cidade = r.cidade || '(sem cidade)'; r.cluster = r.cluster || '(sem cluster)';
+    r.prev = r.motivo.startsWith('PREV/');
     r.cabista = r.naoExec.replace(/\s+/g,' ') === MARCA_CABISTA;
     r.emMassiva = !!r.massiva;
-    r.prim = chavePrimaria(r);
+    r.idFac = ID_FAC(r.resumo||'');
+    r.idCnl = ID_CNL(r.parent3);
+    r.fac = FAC(r);
+    r.prim = FAC_SEM_PRIMARIA.includes(r.idFac) ? '' : r.fac;
     r.pon = (r.olt && r.slot && r.porta) ? `${r.olt} / ${r.slot} / ${r.porta}` : '';
   }
 }
@@ -331,6 +366,8 @@ function passa(r, ignora){
   if(ignora!=='faixa' && F.faixa.size && !F.faixa.has(String(r.faixa))) return false;
   if(ignora!=='status' && F.motStatus.size && !F.motStatus.has(r.motStatus||'(SEM MOTIVO)')) return false;
   if(F.cabista && !r.cabista) return false;
+  if(F.prev==='so' && !r.prev) return false;
+  if(F.prev==='sem' && r.prev) return false;
   return true;
 }
 const filtrados = ign => BASE.filter(r=>passa(r,ign));
@@ -347,12 +384,16 @@ function montarSlicers(){
     d.querySelector('.valor').onclick=e=>{e.stopPropagation();abrirPop(d,k)};
     s.appendChild(d);
   }
+  const pv=document.createElement('div'); pv.className='slicer'; pv.style.minWidth='170px';
+  pv.innerHTML=`<label>Preventivas</label><select id="selPrev" class="sel"><option value="todos">Tudo</option><option value="so">Somente preventivas</option><option value="sem">Sem preventivas</option></select>`;
+  s.appendChild(pv);
+  pv.querySelector('select').onchange=e=>{F.prev=e.target.value;render()};
   const t=document.createElement('label'); t.className='toggle';
   t.innerHTML=`<input type="checkbox" id="chkCab"><span>Somente Projeto Cabista</span>`;
   s.appendChild(t);
   t.querySelector('input').onchange=e=>{F.cabista=e.target.checked;render()};
   const l=document.createElement('button'); l.className='limpar'; l.textContent='Limpar filtros';
-  l.onclick=()=>{for(const k in ROT)F[k].clear();STATUS_ABERTOS.forEach(x=>F.status.add(x));F.motStatus.clear();statusIsolado=false;F.cabista=false;$('#chkCab').checked=false;render()};
+  l.onclick=()=>{for(const k in ROT)F[k].clear();STATUS_ABERTOS.forEach(x=>F.status.add(x));F.motStatus.clear();statusIsolado=false;F.cabista=false;F.prev='todos';$('#selPrev').value='todos';$('#chkCab').checked=false;render()};
   s.appendChild(l);
 }
 function abrirPop(d,k){
@@ -377,7 +418,7 @@ function desenharPop(p,k,busca){
 document.addEventListener('click',()=>document.querySelectorAll('.pop.aberto').forEach(p=>p.classList.remove('aberto')));
 
 function atualizarSlicers(){
-  document.querySelectorAll('.slicer').forEach(d=>{
+  document.querySelectorAll('.slicer[data-k]').forEach(d=>{
     const k=d.dataset.k, n=F[k].size;
     d.querySelector('.valor span').textContent = n===0?'Tudo': n===1?[...F[k]][0]: k==='status'&&STATUS_ABERTOS.every(x=>F.status.has(x))&&n===STATUS_ABERTOS.length?'Backlog aberto':`${n} selecionados`;
   });
@@ -485,7 +526,7 @@ function matriz(R){
 }
 
 /* Detalhe do aging selecionado */
-const COLS_AD=[['ss','PON'],['designador','Designador'],['cluster','Cluster'],['cidade','Cidade'],['at','AT'],['idade','Idade (dias)',1]];
+const COLS_AD=[['ss','PON'],['designador','Designador'],['fac','FAC'],['cluster','Cluster'],['cidade','Cidade'],['at','AT'],['idade','Idade (dias)',1]];
 let ordemAD={c:'idade',d:-1}, linhasAD=[];
 function agingDet(R){
   if(statusIsolado && !(F.status.size===1)) statusIsolado=false;
@@ -507,6 +548,8 @@ function baixarCSV(cols,rows,nome){
 }
 
 /* Primárias concentradas sem massiva */
+const abertosFac=new Set();
+const COLS_FAC=[['ss','PON'],['designador','Designador'],['status','Status'],['motStatus','Motivo status'],['motivo','Motivo abertura'],['idade','Idade (dias)',1],['agendada','Agendada'],['pon','OLT / slot / porta'],['splitter','Splitter L2'],['massiva','ID massiva'],['end','Endereço']];
 function primarias(){
   const min=Math.max(2,+$('#minPrim').value||3);
   const R=filtrados().filter(r=>r.prim);
@@ -515,20 +558,30 @@ function primarias(){
   for(const [k,rs] of g){
     const sem=rs.filter(r=>!r.emMassiva); if(sem.length<min) continue;
     const a=agrega(sem); const mot=contar(sem,'motivo')[0];
-    lin.push({k,cidade:contar(sem,'cidade')[0][0],at:contar(sem,'at')[0][0],qtd:sem.length,mass:rs.length-sem.length,media:a.m,
+    lin.push({k,rs,cidade:contar(sem,'cidade')[0][0],at:contar(sem,'at')[0][0],qtd:sem.length,mass:rs.length-sem.length,media:a.m,
       max:Math.max(...sem.map(r=>r.idade).filter(isFinite)),motivo:mot[0]+` (${mot[1]})`,spl:new Set(sem.map(r=>r.splitter).filter(Boolean)).size,cab:sem.some(r=>r.cabista)});
   }
   const c=ordemPrim.c; lin.sort((a,b)=>(typeof a[c]==='string'?a[c].localeCompare(b[c]):a[c]-b[c])*ordemPrim.d);
-  $('#subPrim').textContent=`${fmt(lin.length)} primárias · ${fmt(lin.reduce((s,l)=>s+l.qtd,0))} reparos`;
-  const cols=[['k','Primária (OLT / slot / porta)'],['cidade','Cidade'],['at','AT'],['qtd','Reparos sem massiva',1],['mass','Já em massiva',1],['spl','Splitters distintos',1],['media','Idade média',1],['max','Mais antigo (dias)',1],['motivo','Motivo principal']];
+  $('#subPrim').textContent=`${fmt(lin.length)} primárias · ${fmt(lin.reduce((s,l)=>s+l.qtd,0))} reparos · clique no ▸ para ver os PONs`;
+  const cols=[['k','Primária (FAC)'],['cidade','Cidade'],['at','AT'],['qtd','Reparos sem massiva',1],['mass','Já em massiva',1],['spl','Splitters distintos',1],['media','Idade média',1],['max','Mais antigo (dias)',1],['motivo','Motivo principal']];
+  const sub=l=>{
+    const rs=l.rs.slice().sort((a,b)=>(a.emMassiva-b.emMassiva)||((b.idade||0)-(a.idade||0)));
+    return `<tr class="facdet"><td colspan="${cols.length}"><div class="facbox">
+      <div class="facres">${[['Status',contar(rs,'status')],['Motivo status',contar(rs.filter(r=>r.motStatus),'motStatus')],['Splitter L2',contar(rs.filter(r=>r.splitter),'splitter')],['Produto',contar(rs.filter(r=>r.produto),'produto')]].map(([t,arr])=>`<div><b>${t}</b>${arr.slice(0,4).map(([k,q])=>`<span>${esc(k)} <i>${q}</i></span>`).join('')||'<span>–</span>'}</div>`).join('')}</div>
+      <div style="overflow-x:auto"><table class="tab sub"><thead><tr>${COLS_FAC.map(([k,n,num])=>`<th class="${num?'num':''}">${n}</th>`).join('')}</tr></thead><tbody>${
+      rs.map(r=>`<tr class="${r.emMassiva?'emmass':''}">${COLS_FAC.map(([k,,num])=>k==='idade'?`<td class="num ${r.idade>LIMITE_CRITICO?'alerta':''}">${fmt1(r.idade)}</td>`:k==='ss'&&r.cabista?`<td>${esc(r.ss)} <span class="tag cab">Cabista</span></td>`:k==='massiva'&&r.massiva?`<td><span class="tag">${esc(r.massiva)}</span></td>`:`<td>${esc(r[k]||'–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="facacao"><button class="lnk" data-exp="${esc(l.k)}">Exportar PONs desta FAC</button></div></div></td></tr>`;
+  };
   $('#tabPrim').innerHTML=`<thead><tr>${cols.map(([k,n,num])=>`<th class="${num?'num':''}" data-c="${k}">${n}${ordemPrim.c===k?(ordemPrim.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>${
-    lin.length?lin.map(l=>`<tr><td>${esc(l.k)} ${l.cab?'<span class="tag cab">Cabista</span>':''}</td><td>${esc(l.cidade)}</td><td>${esc(l.at)}</td><td class="num"><b>${fmt(l.qtd)}</b></td><td class="num">${l.mass?fmt(l.mass):''}</td><td class="num">${fmt(l.spl)}</td><td class="num">${fmt1(l.media)}</td><td class="num ${l.max>LIMITE_CRITICO?'alerta':''}">${fmt1(l.max)}</td><td>${esc(l.motivo)}</td></tr>`).join('')
+    lin.length?lin.map(l=>{const ab=abertosFac.has(l.k);return `<tr class="facrow ${ab?'aberta':''}" data-k="${esc(l.k)}"><td><span class="exp">${ab?'▾':'▸'}</span>${esc(l.k)} ${l.cab?'<span class="tag cab">Cabista</span>':''}</td><td>${esc(l.cidade)}</td><td>${esc(l.at)}</td><td class="num"><b>${fmt(l.qtd)}</b></td><td class="num">${l.mass?fmt(l.mass):''}</td><td class="num">${fmt(l.spl)}</td><td class="num">${fmt1(l.media)}</td><td class="num ${l.max>LIMITE_CRITICO?'alerta':''}">${fmt1(l.max)}</td><td>${esc(l.motivo)}</td></tr>${ab?sub(l):''}`}).join('')
     :`<tr><td colspan="9" class="nota">Nenhuma primária com ${min}+ reparos fora de massiva nos filtros atuais</td></tr>`}</tbody>`;
-  $('#tabPrim').querySelectorAll('th').forEach(th=>th.onclick=()=>{const c=th.dataset.c;ordemPrim={c,d:ordemPrim.c===c?-ordemPrim.d:-1};primarias()});
+  $('#tabPrim').querySelectorAll('thead th').forEach(th=>th.onclick=()=>{const c=th.dataset.c;ordemPrim={c,d:ordemPrim.c===c?-ordemPrim.d:-1};primarias()});
+  $('#tabPrim').querySelectorAll('tr.facrow').forEach(tr=>tr.onclick=()=>{const k=tr.dataset.k;abertosFac.has(k)?abertosFac.delete(k):abertosFac.add(k);primarias()});
+  $('#tabPrim').querySelectorAll('[data-exp]').forEach(bt=>bt.onclick=e=>{e.stopPropagation();const l=lin.find(x=>x.k===bt.dataset.exp);baixarCSV([['fac','FAC'],...COLS_FAC,['cluster','Cluster'],['cidade','Cidade'],['at','AT']],l.rs,'FAC_'+l.k.replace(/[^\w-]+/g,'_')+'.csv')});
 }
 
 /* Tabela de reparos */
-const COLS_REP=[['ss','SS'],['status','Status'],['motStatus','Motivo status'],['motivo','Motivo abertura'],['produto','Produto'],['idade','Idade (dias)',1],['abertura','Abertura'],['agendada','Agendada'],['cluster','Cluster'],['cidade','Cidade'],['at','AT'],['prim','Primária'],['splitter','Splitter L2'],['massiva','ID massiva'],['naoExec','Não executado'],['end','Endereço']];
+const COLS_REP=[['ss','SS'],['designador','Designador'],['fac','FAC'],['status','Status'],['motStatus','Motivo status'],['motivo','Motivo abertura'],['produto','Produto'],['idade','Idade (dias)',1],['abertura','Abertura'],['agendada','Agendada'],['cluster','Cluster'],['cidade','Cidade'],['at','AT'],['splitter','Splitter L2'],['massiva','ID massiva'],['naoExec','Não executado'],['end','Endereço']];
 function linhasRep(){
   const q=$('#buscaRep').value.trim().toLowerCase();
   let R=filtrados(); if(q) R=R.filter(r=>COLS_REP.some(([k])=>String(r[k]).toLowerCase().includes(q)));
