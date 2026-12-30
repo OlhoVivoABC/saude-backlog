@@ -646,5 +646,6 @@ document.addEventListener('mousemove',e=>{
 try{const s=JSON.parse(localStorage.getItem('sdb_base')||'null');if(s&&s.rows&&s.v!==VERSAO_BASE){localStorage.removeItem('sdb_base');aviso('O site foi atualizado: carregue a base novamente')}
   else if(s&&s.rows){BASE=s.rows;REF=new Date(s.ref);derivar(BASE);NOME_ARQ=s.nome;montar(s.total)}}catch(e){}
 </script>
+<footer style="text-align:center;font-size:12px;color:#6b6480;padding:14px 16px 24px">Desenvolvido e atualizado por: <b style="color:#4a2a5e">Rafael Lopes</b></footer>
 </body>
 </html>
